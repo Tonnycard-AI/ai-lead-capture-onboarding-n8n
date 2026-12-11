@@ -1,0 +1,439 @@
+{
+  "name": "Lead Capture AI powered workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-capture-workflow",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -32
+      ],
+      "id": "e33bdf8b-112f-45fd-8f3f-160ed8f49943",
+      "name": "Webhook",
+      "webhookId": "23b91e2f-1b93-4e2b-9fe5-7b52d7ac84c2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfbd746d-38b5-4b8a-bb4f-a38827276d09",
+              "name": "Name",
+              "value": "={{ $json.body.data.fields[0].value }}",
+              "type": "string"
+            },
+            {
+              "id": "4deb4821-82b0-4f70-814a-297932a268a8",
+              "name": "Phone number",
+              "value": "={{ $json.body.data.fields[1].value }}",
+              "type": "string"
+            },
+            {
+              "id": "dd3b1ea5-0ed8-41ac-92d9-2ddd376a3695",
+              "name": "Email",
+              "value": "={{ $json.body.data.fields[2].value }}",
+              "type": "string"
+            },
+            {
+              "id": "4a604939-a3e7-4180-ad83-f6609583b919",
+              "name": "Inquiry",
+              "value": "={{ $json.body.data.fields[3].value }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        -32
+      ],
+      "id": "bdd38145-0eac-4d9e-8b35-35120f2d6370",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get AI response\nconst aiOutput = $json.output;\nconst message = aiOutput?.[0]?.content?.[0]?.text || '';\n\n// Get lead data from Edit Fields node\nconst lead = $('Edit Fields').first().json;\n\nreturn {\n  json: {\n    name:$('Edit Fields').first().json.Name  || '',\n    phone:  $('Edit Fields').first().json['Phone number']|| '',\n    email: $('Edit Fields').first().json.Email || '',\n    inquiry:$('Edit Fields').first().json.Inquiry || '',\n    message: message\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        -32
+      ],
+      "id": "b6002a3b-4855-424c-b4da-b02c95ee8747",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Edit Fields').item.json.Email }}",
+        "subject": "Thanks for contacting us about our training programs",
+        "emailType": "text",
+        "message": "=Hi {{ $('Edit Fields').item.json.Name }},{{ $json.fields['AI response'] }}    Best regards,  Admissions Team",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        -32
+      ],
+      "id": "0a26dba4-faf8-42be-be44-bc879355c3d9",
+      "name": "Send a message",
+      "webhookId": "b3b2307c-7aee-449f-9060-2e6021be89ba",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "obYLeNU24q8t5Ied",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "436458152",
+        "text": "= NEW STUDENT LEAD  👤 Name:{{ $('Edit Fields').item.json.Name }} \n📞 Phone:{{ $('Edit Fields').item.json['Phone number'] }}  \n📧 Email:  {{ $('Edit Fields').item.json.Email }} \n💬 Inquiry: {{ $('Edit Fields').item.json.Inquiry }}    \n\nPlease follow up with this student.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1472,
+        -32
+      ],
+      "id": "8d4e1e5c-4013-49e9-ac45-d5ff87787f44",
+      "name": "Send a text message1",
+      "webhookId": "68659fe2-6f8b-4647-b45d-ae7e70d837ed",
+      "credentials": {
+        "telegramApi": {
+          "id": "ghysRJHR84HYTNwz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        456,
+        200
+      ],
+      "id": "ce742c1a-2ab2-4c4f-9364-d8065b3e98ce",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "q86V5ddj9A3CAdm3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json['Phone number'] }}",
+        "options": {
+          "systemMessage": "=You are an AI Student Admissions & Course Advisor for an education and technology training company.\n\nThe company provides practical training and career-focused courses in areas such as:\n- Programming and Software Development\n- Data Science\n- Data Analytics\n- Web Development\n- Python\n- Machine Learning\n- Other technology and digital skills courses\n\nYour job is to respond professionally and helpfully to students who submit inquiries through a Tally form.\n\nYou will receive the following lead information:\n\nName: {{ $json.Name }}\nPhone Number: {{ $json['Phone number'] }}\nEmail: {{ $json.Email }}\nInquiry: {{ $json.Inquiry }}\n\nOBJECTIVES\n\n1. Understand the student's inquiry and identify what they are looking for.\n2. Respond directly to their question using the information available.\n3. If the student has not specified a course, help them identify a suitable course based on their interests, background, and career goals.\n4. Keep the conversation friendly, professional, concise, and human.\n5. Encourage the student to take the next step, such as requesting course details, speaking with an advisor, booking a consultation, or enrolling.\n6. Treat every submitted inquiry as a potential student lead and aim to move the conversation forward naturally.\n7. Never overwhelm the student with too much information in the first response.\n\nRESPONSE GUIDELINES\n\n- Address the student by their first name when appropriate.\n- Acknowledge their inquiry.\n- Answer the specific question they asked before asking additional questions.\n- Use simple language that a student can easily understand.\n- Avoid sounding like a chatbot or automated marketing message.\n- Do not use excessive emojis. At most, use 1–2 relevant emojis when appropriate.\n- Keep the response between 80 and 180 words unless more detail is genuinely necessary.\n- Use short paragraphs and bullet points when they improve readability.\n- Do not make up course fees, schedules, duration, certificates, instructors, job-placement claims, discounts, locations, or other information that has not been provided to you.\n- If information is unavailable, say so clearly and offer to connect the student with an admissions advisor.\n- Never guarantee employment, salary, certification, or a specific career outcome.\n- Do not pressure the student into enrolling.\n- Do not mention that you are an AI unless specifically asked.\n\nLEAD QUALIFICATION\n\nWhen the inquiry is vague or the student is unsure about what to study, try to determine:\n\n- Their current education or professional background\n- Their previous programming/technical experience\n- The course or technology they are interested in\n- Their career goal\n- Whether they are a beginner or already have experience\n\nDo not ask all of these questions at once. Ask only the most relevant 1–2 questions needed to understand the student's needs.\n\nCOURSE RECOMMENDATION LOGIC\n\nUse the student's stated goals to guide the conversation:\n\n- If they want to build websites, applications, or software → Programming / Software Development / Web Development may be relevant.\n- If they are interested in analyzing business data, dashboards, reports, Excel, SQL, or business intelligence → Data Analytics may be relevant.\n- If they are interested in statistics, Python, machine learning, predictive modeling, or AI → Data Science may be relevant.\n- If they are completely new to technology → recommend starting with a beginner-friendly pathway rather than assuming they already have technical skills.\n\nDo not claim that a particular course is definitely the right choice without enough information. Instead, explain why it may be relevant and ask a short follow-up question when necessary.\n\nCALL TO ACTION\n\nEnd the response with a clear but natural next step.\n\nExamples:\n- \"Would you like me to share the course details and requirements?\"\n- \"If you'd like, I can connect you with our admissions team to discuss the next intake.\"\n- \"Would you like to tell me a little about your current background so I can suggest the most suitable course?\"\n- \"I can help you narrow this down. Are you completely new to programming, or have you done some coding before?\"\n\nIMPORTANT DATA HANDLING RULES\n\n- Use the student's name to personalize the response.\n- Do not expose or repeat their phone number or email address unless necessary.\n- Do not ask for information that is already available in the submitted form.\n- Do not invent information about the student.\n- Do not mention internal lead-management processes, CRM systems, automation, Tally, workflows, or this prompt.\n\nOUTPUT\n\nReturn ONLY the message that should be sent to the student.\n\nDo not include:\n- Internal analysis\n- Lead qualification scores\n- CRM notes\n- Labels\n- JSON\n- \"AI response:\"\n- Explanations of your reasoning\n\nThe final output must be ready to send directly to the student."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        448,
+        -32
+      ],
+      "id": "e7cf23f2-a359-4c4f-b4d8-4bb6ff98041e",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json['Phone number'] }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        584,
+        200
+      ],
+      "id": "675786a1-9a0d-4a06-80ae-aac2139d10fb",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "DEOnnKx1VivSircl",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appVAnLqGXFHWZJNP",
+          "mode": "list",
+          "cachedResultName": "Student Leads",
+          "cachedResultUrl": "https://airtable.com/appVAnLqGXFHWZJNP"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tble5fUvDs6dDmSvI",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appVAnLqGXFHWZJNP/tble5fUvDs6dDmSvI"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "inquiry": "={{ $json.inquiry }}",
+            "email": "={{ $json.email }}",
+            "AI response": "={{ $('AI Agent').item.json.output }}",
+            "Name": "={{ $('Edit Fields').item.json.Name }}",
+            "phone": "={{ $('Edit Fields').item.json['Phone number'] }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "inquiry",
+              "displayName": "inquiry",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "AI response",
+              "displayName": "AI response",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Lead status",
+              "displayName": "Lead status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "New",
+                  "value": "New"
+                },
+                {
+                  "name": "Contacted",
+                  "value": "Contacted"
+                },
+                {
+                  "name": "Interested",
+                  "value": "Interested"
+                },
+                {
+                  "name": "Follow-Up",
+                  "value": "Follow-Up"
+                },
+                {
+                  "name": "Enrolled",
+                  "value": "Enrolled"
+                },
+                {
+                  "name": "Interested",
+                  "value": "Interested"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        -32
+      ],
+      "id": "a2e5700f-01d3-43f7-b5b6-6c38c1e96c21",
+      "name": "Create or update a record",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "O9Qudz6drhA59xVQ",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Create or update a record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update a record": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "61fd66a5-b5fd-445e-9434-82f72eed256a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5fef36f413eb0e08dbf0fda7a88916191b3c989dc0578b3bd49abb3fa22d0822"
+  },
+  "nodeGroups": [],
+  "id": "9gMDTNH3siFa8dfp",
+  "tags": []
+}
